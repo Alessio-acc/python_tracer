@@ -1,0 +1,2 @@
+"""Catalog-related demo modules."""
+

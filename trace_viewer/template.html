@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Execution Flow</title>
+  <style>
+    html, body {
+      height: 100%;
+    }
+    body {
+      margin: 0;
+      background: #f8fafc;
+      color: #111827;
+      font-family: Segoe UI, Arial, sans-serif;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      overflow: hidden;
+    }
+    header {
+      z-index: 2;
+      padding: 18px 28px;
+      background: #ffffff;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+    }
+    main {
+      display: grid;
+      grid-template-columns: minmax(520px, .8fr) minmax(560px, 1.2fr);
+      gap: 20px;
+      padding: 24px;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .canvas {
+      overflow: auto;
+      min-height: 0;
+      scrollbar-gutter: stable;
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+    }
+    .canvas svg {
+      display: block;
+      max-width: none;
+    }
+    .side-panel {
+      display: grid;
+      gap: 16px;
+      align-content: start;
+      min-height: 0;
+      overflow: auto;
+      scrollbar-gutter: stable;
+    }
+    .detail, .legend {
+      padding: 16px;
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+    }
+    .detail h2, .legend h2 {
+      margin: 0 0 12px;
+      font-size: 14px;
+    }
+    .detail .muted {
+      color: #6b7280;
+      font-size: 13px;
+    }
+    .detail-section {
+      margin-top: 14px;
+    }
+    .detail-section h3 {
+      margin: 0 0 6px;
+      font-size: 12px;
+      color: #374151;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+    pre {
+      margin: 0;
+      padding: 10px;
+      max-height: 340px;
+      overflow: auto;
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
+      font-size: 12px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
+    details.variable {
+      margin: 8px 0;
+      border: 1px solid #3c3c3c;
+      border-radius: 8px;
+      background: #1e1e1e;
+      overflow: hidden;
+    }
+    details.variable summary {
+      cursor: pointer;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #d4d4d4;
+      background: #252526;
+    }
+    .variable-preview {
+      margin-left: 6px;
+      color: #a6a6a6;
+      font-weight: 400;
+    }
+    .variable-value {
+      max-height: 360px;
+      border: 0;
+      border-top: 1px solid #3c3c3c;
+      border-radius: 0;
+      background: #1e1e1e;
+      color: #d4d4d4;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 13px;
+      white-space: pre;
+    }
+    .json-key {
+      color: #9cdcfe;
+    }
+    .json-string {
+      color: #ce9178;
+    }
+    .json-number {
+      color: #b5cea8;
+    }
+    .json-literal {
+      color: #569cd6;
+    }
+    .json-punctuation {
+      color: #d4d4d4;
+    }
+    .inline-var {
+      margin: 6px 0;
+      padding: 8px 10px;
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    .inline-var strong {
+      margin-right: 6px;
+    }
+    .code-view {
+      overflow: auto;
+      max-height: 520px;
+      background: #1e1e1e;
+      border: 1px solid #3c3c3c;
+      border-radius: 8px;
+      padding: 8px 0;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    .code-line {
+      display: grid;
+      grid-template-columns: 52px 1fr;
+      min-width: max-content;
+      border-left: 4px solid transparent;
+      color: #a6a6a6;
+    }
+    .code-line.executed {
+      color: #d4d4d4;
+      background: rgba(38, 79, 120, .58);
+      border-left-color: rgba(86, 156, 214, .78);
+    }
+    .code-line.return {
+      color: #dcdcaa;
+      background: rgba(51, 85, 51, .58);
+      border-left-color: rgba(181, 206, 168, .78);
+    }
+    .code-line.exception {
+      color: #f48771;
+      background: rgba(90, 29, 29, .58);
+      border-left-color: rgba(244, 135, 113, .78);
+    }
+    .line-number {
+      padding: 0 10px;
+      color: #858585;
+      text-align: right;
+      user-select: none;
+    }
+    .code-text {
+      padding-right: 16px;
+      white-space: pre;
+    }
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .pill {
+      padding: 4px 8px;
+      background: #f3f4f6;
+      border-radius: 999px;
+      font-size: 12px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 8px 0;
+      font-size: 13px;
+    }
+    .legend-swatch {
+      width: 24px;
+      height: 18px;
+      flex: 0 0 auto;
+    }
+    .node {
+      cursor: pointer;
+    }
+    .node rect {
+      transition: stroke-width .12s ease, filter .12s ease;
+    }
+    .node:hover rect, .node.selected rect {
+      stroke-width: 4;
+      filter: drop-shadow(0 8px 12px rgba(15, 23, 42, .14));
+    }
+  </style>
+</head>
+<body>
+  <header><h1>Execution Flow</h1></header>
+  <main>
+    <section class="canvas">__SVG__</section>
+    <aside class="side-panel">
+      <section class="detail" id="detail">
+        <h2>Select a block</h2>
+        <p class="muted">Click a node in the graph to inspect inputs, highlighted source code, loops and return values.</p>
+      </section>
+      <section class="legend"><h2>Function Colors</h2>__LEGEND__</section>
+    </aside>
+  </main>
+  <script>
+    const blocks = __BLOCKS_JSON__;
+    const byId = new Map(blocks.map((block) => [block.id, block]));
+    const detail = document.getElementById("detail");
+
+    function esc(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    function section(title, content) {
+      if (!content) return "";
+      return `<div class="detail-section"><h3>${esc(title)}</h3>${content}</div>`;
+    }
+
+    function pre(lines) {
+      if (!lines || !lines.length) return "";
+      return `<pre>${esc(lines.join("\n"))}</pre>`;
+    }
+
+    function highlightValue(value) {
+      const text = String(value ?? "");
+      const pattern = /("(?:\\.|[^"\\])*"(?=\s*:)|"(?:\\.|[^"\\])*"|\b(?:true|false|null|True|False|None)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|[{}\[\]:,])/g;
+      let cursor = 0;
+      let output = "";
+      let match;
+
+      while ((match = pattern.exec(text)) !== null) {
+        output += esc(text.slice(cursor, match.index));
+        const token = match[0];
+        let className = "json-punctuation";
+
+        if (token.startsWith('"') && /"\s*$/.test(token) && text.slice(pattern.lastIndex).trimStart().startsWith(":")) {
+          className = "json-key";
+        } else if (token.startsWith('"')) {
+          className = "json-string";
+        } else if (/^(true|false|null|True|False|None)$/.test(token)) {
+          className = "json-literal";
+        } else if (/^-?\d/.test(token)) {
+          className = "json-number";
+        }
+
+        output += `<span class="${className}">${esc(token)}</span>`;
+        cursor = pattern.lastIndex;
+      }
+
+      output += esc(text.slice(cursor));
+      return output;
+    }
+
+    function variableList(items) {
+      if (!items || !items.length) return "";
+      return items.map((item) => {
+        if (item.long) {
+          return `
+            <details class="variable">
+              <summary>${esc(item.name)}<span class="variable-preview">${esc(item.preview)}</span></summary>
+              <pre class="variable-value">${highlightValue(item.detail)}</pre>
+            </details>
+          `;
+        }
+
+        return `<div class="inline-var"><strong>${esc(item.name)}</strong>${esc(item.detail || item.preview)}</div>`;
+      }).join("");
+    }
+
+    function codeView(lines) {
+      if (!lines || !lines.length) return "";
+      return `
+        <div class="code-view">
+          ${lines.map((line) => `
+            <div class="code-line ${esc(line.status)}">
+              <span class="line-number">${esc(line.number)}</span>
+              <span class="code-text">${esc(line.text || " ")}</span>
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    function renderBlock(block) {
+      detail.innerHTML = `
+        <h2>${esc(block.function)} <span class="muted">#${esc(block.number)}</span></h2>
+        <p class="muted">${esc(block.file)}:${esc(block.start_line)}-${esc(block.end_line)} - depth ${esc(block.depth)}</p>
+        ${section("Inputs", variableList(block.inputs))}
+        ${section("Code", codeView(block.code))}
+        ${section("Loop Summary", pre(block.loops))}
+        ${section("Return", variableList(block.return_detail ? [block.return_detail] : []))}
+        ${section("Exception", pre(block.exception ? [block.exception] : []))}
+      `;
+    }
+
+    document.querySelectorAll(".node").forEach((node) => {
+      node.addEventListener("click", () => {
+        document.querySelectorAll(".node.selected").forEach((item) => item.classList.remove("selected"));
+        node.classList.add("selected");
+        renderBlock(byId.get(node.dataset.blockId));
+      });
+      node.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          node.dispatchEvent(new MouseEvent("click"));
+        }
+      });
+    });
+
+    const firstNode = document.querySelector(".node");
+    if (firstNode) firstNode.dispatchEvent(new MouseEvent("click"));
+  </script>
+</body>
+</html>
